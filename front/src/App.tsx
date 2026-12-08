@@ -3,6 +3,7 @@ import Quests from './pages/Quests'
 import Members from './pages/Members'
 import Equipment from './pages/Equipment'
 import Accounts from './pages/Accounts'
+import { TeamCompositionPage } from './pages/TeamCompositionPage'
 import { useApp } from './context/AppContext'
 import { fmt } from './lib'
 import './App.css'
@@ -13,6 +14,11 @@ const navigation = [
     to: '/quetes',
     label: 'Quêtes',
     icon: 'M7 3h10a2 2 0 012 2v14a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2zM9 8h6M9 12h6M9 16h4'
+  },
+  {
+    to: '/equipe',
+    label: 'Composer une équipe',
+    icon: 'M12 4a3 3 0 100 6 3 3 0 000-6zM5 8a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM19 8a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM7 20v-1.5A4.5 4.5 0 0111.5 14h1a4.5 4.5 0 014.5 4.5V20M2 20v-1a3 3 0 013-3M22 20v-1a3 3 0 00-3-3'
   },
   {
     to: '/members',
@@ -86,6 +92,7 @@ function App() {
         <Routes>
           <Route path="/" element={<Navigate to="/quetes" replace />} />
           <Route path="/quetes" element={<Quests />} />
+          <Route path="/equipe" element={<TeamCompositionPage />} />
           <Route path="/members" element={<Members />} />
           <Route path="/equipment" element={<Equipment />} />
           <Route path="/accounts" element={<Accounts />} />
