@@ -1,6 +1,15 @@
 export type Specialite =
   | 'ARCHER'
+  | 'BARBARE'
+  | 'PALADIN'
   | 'MAGE_ARCANIQUE'
+  | 'PRETRE'
+  | 'GEOMANCIEN'
+  | 'ALCHIMISTE'
+  | 'FORGERON'
+  | 'ENCHANTEUR'
+  | 'MESSAGER'
+  | 'AUTRE'
 
 export type StatutAventurier =
   | 'DISPONIBLE'
@@ -15,6 +24,7 @@ export interface Aventurier {
   tauxBaseBronze: number
   tauxJournalierBronze: number
   statut: StatutAventurier
+  joursRepos?: number
 }
 
 export type StatutEquipement =
@@ -30,4 +40,5 @@ export interface Equipement {
   durabiliteActuelle: number
   prixAchatBronze: number
   statut: StatutEquipement
+  requeteNom?: string | null
 }
