@@ -140,3 +140,95 @@
   border-bottom: 1px solid rgba(232, 224, 208, 0.12);
   font-variant-numeric: tabular-nums;
 }
+
+.team-page {
+  width: min(100%, 60rem);
+}
+
+.team-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.team-form__field select {
+  padding: 0.4rem 0.5rem;
+  font: inherit;
+}
+
+.quest-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  margin-top: 1rem;
+  font-size: 0.95rem;
+}
+
+.quest-summary__profiles {
+  margin: 0.75rem 0 0;
+}
+
+.team-list__name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.profile-chip {
+  display: inline-block;
+  margin-inline-end: 0.35rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid rgba(232, 224, 208, 0.35);
+  border-radius: 999px;
+  font-size: 0.8rem;
+}
+
+.status-badge {
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.status-badge--open {
+  background: rgba(232, 224, 208, 0.15);
+}
+
+.status-badge--validated {
+  background: #2f7a4a;
+  color: #fff;
+}
+
+.team-form__btn--primary {
+  margin-top: 1rem;
+  font-weight: 700;
+}
+
+.team-form__btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.team-feedback {
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+}
+
+.team-feedback--warning {
+  background: rgba(224, 170, 74, 0.15);
+  border: 1px solid #c89335;
+}
+
+.team-feedback--ok {
+  background: rgba(47, 122, 74, 0.2);
+  border: 1px solid #2f7a4a;
+}
+
+.team-feedback--error {
+  background: rgba(224, 96, 74, 0.15);
+  border: 1px solid #e0604a;
+}
