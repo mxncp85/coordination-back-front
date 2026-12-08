@@ -8,10 +8,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
@@ -20,6 +21,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 
 import fr.capuches.dopale.api.model.TypeTransaction;
+import fr.capuches.dopale.commun.exception.ConflitMetierException;
 import fr.capuches.dopale.commun.exception.ValidationMetierException;
 
 @ExtendWith(MockitoExtension.class)
@@ -28,8 +30,12 @@ class CompteServiceTest {
 	@Mock
 	private TransactionRepository transactionRepository;
 
-	@InjectMocks
 	private CompteService compteService;
+
+	@BeforeEach
+	void setUp() {
+		compteService = new CompteService(transactionRepository, ZoneId.of("Europe/Paris"));
+	}
 
 	@Test
 	void solde_estLaSommeDesTransactions() {
@@ -50,12 +56,23 @@ class CompteServiceTest {
 	}
 
 	@Test
-	void saisieManuelle_debit() {
+	void saisieManuelle_debit_dansLaLimiteDuSolde() {
+		when(transactionRepository.calculerSolde()).thenReturn(1000L);
 		when(transactionRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
 		TransactionEntity transaction = compteService.saisirManuellement(1000, false, "Loyer");
 
 		assertThat(transaction.getMontantBronze()).isEqualTo(-1000);
+		verify(transactionRepository).verrouiller();
+	}
+
+	@Test
+	void saisieManuelle_debit_superieurAuSolde_estRefuse() {
+		when(transactionRepository.calculerSolde()).thenReturn(999L);
+
+		assertThatThrownBy(() -> compteService.saisirManuellement(1000, false, "Loyer"))
+				.isInstanceOf(ConflitMetierException.class);
+		verify(transactionRepository, never()).save(any());
 	}
 
 	@Test

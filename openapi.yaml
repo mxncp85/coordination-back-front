@@ -673,7 +673,7 @@ paths:
     post:
       tags: [Comptes]
       summary: Ajouter / retirer de l'argent à la main
-      description: montantBronze est toujours positif à la création; sens détermine crédit ou débit. Dans l'historique, montantBronze est signé (positif = crédit, négatif = débit). Une transaction ne se modifie jamais, une correction est une nouvelle transaction.
+      description: montantBronze est toujours positif à la création; sens détermine crédit ou débit. Dans l'historique, montantBronze est signé (positif = crédit, négatif = débit). Une transaction ne se modifie jamais, une correction est une nouvelle transaction. Un débit supérieur au solde actuel est refusé (409).
       operationId: createTransaction
       requestBody:
         required: true
@@ -685,7 +685,7 @@ paths:
               properties:
                 montantBronze: { type: integer, format: int64, minimum: 1 }
                 sens: { type: string, enum: [CREDIT, DEBIT] }
-                libelle: { type: string, minLength: 1 }
+                libelle: { type: string, minLength: 1, maxLength: 255 }
       responses:
         '201':
           description: Créée

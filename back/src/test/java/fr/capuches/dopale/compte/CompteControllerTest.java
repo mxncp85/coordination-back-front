@@ -27,6 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import fr.capuches.dopale.api.model.TypeTransaction;
+import fr.capuches.dopale.commun.exception.ConflitMetierException;
 import fr.capuches.dopale.commun.exception.GestionnaireErreurs;
 import fr.capuches.dopale.commun.exception.ValidationMetierException;
 
@@ -109,6 +110,31 @@ class CompteControllerTest {
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.montantBronze").value(-1000))
 				.andExpect(jsonPath("$.type").value("MANUEL"));
+	}
+
+	@Test
+	void saisieManuelle_debitSuperieurAuSolde_renvoie409() throws Exception {
+		when(compteService.saisirManuellement(5000L, false, "Loyer"))
+				.thenThrow(new ConflitMetierException("Solde insuffisant"));
+
+		mockMvc.perform(post("/api/comptes/transactions")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"montantBronze":5000,"sens":"DEBIT","libelle":"Loyer"}
+						"""))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("CONFLICT"));
+	}
+
+	@Test
+	void saisieManuelle_libelleDePlusDe255Caracteres_renvoie400() throws Exception {
+		String libelle = "a".repeat(256);
+
+		mockMvc.perform(post("/api/comptes/transactions")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"montantBronze\":100,\"sens\":\"CREDIT\",\"libelle\":\"" + libelle + "\"}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.details[?(@.champ == 'libelle')]").exists());
 	}
 
 	@Test

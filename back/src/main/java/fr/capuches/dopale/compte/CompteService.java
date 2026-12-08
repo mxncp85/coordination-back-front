@@ -6,6 +6,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import fr.capuches.dopale.api.model.TypeTransaction;
+import fr.capuches.dopale.commun.exception.ConflitMetierException;
 import fr.capuches.dopale.commun.exception.ValidationMetierException;
 import jakarta.persistence.criteria.Predicate;
 
@@ -20,9 +22,12 @@ import jakarta.persistence.criteria.Predicate;
 public class CompteService {
 
 	private final TransactionRepository transactionRepository;
+	private final ZoneId fuseauHoraire;
 
-	public CompteService(TransactionRepository transactionRepository) {
+	public CompteService(TransactionRepository transactionRepository,
+			@Value("${capuches.fuseau-horaire}") ZoneId fuseauHoraire) {
 		this.transactionRepository = transactionRepository;
+		this.fuseauHoraire = fuseauHoraire;
 	}
 
 	@Transactional
@@ -30,13 +35,19 @@ public class CompteService {
 		return transactionRepository.save(transaction);
 	}
 
-	// TODO règle à confirmer avec le client : un retrait peut-il rendre le solde négatif ? (409 prévu dans le contrat)
+	// Règle #65 : un retrait manuel ne peut pas rendre le solde négatif
 	@Transactional
 	public TransactionEntity saisirManuellement(long montantBronze, boolean credit, String libelle) {
-		TransactionEntity transaction = credit
-				? TransactionEntity.credit(montantBronze, libelle, TypeTransaction.MANUEL)
-				: TransactionEntity.debit(montantBronze, libelle, TypeTransaction.MANUEL);
-		return transactionRepository.save(transaction);
+		if (credit) {
+			return transactionRepository.save(TransactionEntity.credit(montantBronze, libelle, TypeTransaction.MANUEL));
+		}
+		transactionRepository.verrouiller();
+		long solde = transactionRepository.calculerSolde();
+		if (montantBronze > solde) {
+			throw new ConflitMetierException(
+					"Solde insuffisant : retrait de " + montantBronze + " bronze pour un solde de " + solde);
+		}
+		return transactionRepository.save(TransactionEntity.debit(montantBronze, libelle, TypeTransaction.MANUEL));
 	}
 
 	@Transactional(readOnly = true)
@@ -55,7 +66,7 @@ public class CompteService {
 
 	private Specification<TransactionEntity> filtres(TypeTransaction type, LocalDate from, LocalDate to,
 			Long requeteId) {
-		ZoneId zone = ZoneId.systemDefault();
+		ZoneId zone = fuseauHoraire;
 		return (root, query, cb) -> {
 			List<Predicate> conditions = new ArrayList<>();
 			if (type != null) {
