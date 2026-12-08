@@ -24,6 +24,7 @@ export interface Aventurier {
   tauxBaseBronze: number
   tauxJournalierBronze: number
   statut: StatutAventurier
+  joursRepos?: number
 }
 
 export type StatutEquipement =
@@ -39,4 +40,5 @@ export interface Equipement {
   durabiliteActuelle: number
   prixAchatBronze: number
   statut: StatutEquipement
+  requeteNom?: string | null
 }

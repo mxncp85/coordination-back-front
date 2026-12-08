@@ -1,26 +1,55 @@
-:root {
-  font-family: Inter, "Segoe UI", sans-serif;
-  color: #eee9df;
-  background: #171923;
+/* Palette de la maquette « Capuches d'Opale – S1 · Requêtes » */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f6efe0;
+  --bg2: #efe3c8;
+  --s: #fffaf0;
+  --s2: #f3e8cc;
+  --bd: #dccba0;
+  --gold: #8a5d0c;
+  --tx: #2e2418;
+  --mu: #6e5d47;
+  --ok: #2f6b45;
+  --ko: #a3281a;
+  --wa: #8a5d0c;
+  --in: #2a5f8a;
+  --pri: #1f6f78;
+  --pritx: #ffffff;
+  --prio: #1f6f78;
+  --kotx: #ffffff;
+  --side: #2f5d50;
+  --sidetx: #f6efdf;
+  --sidemu: #cfe3da;
+  --sideact: #f3d58a;
+  --sideactbg: rgba(255, 255, 255, 0.16);
+  --sideh: rgba(255, 255, 255, 0.1);
+  --ov: rgba(46, 36, 24, 0.55);
+}
 
-  --color-bg: #171923;
-  --color-surface: #202431;
-  --color-surface-raised: #282e3d;
-  --color-border: #3b4050;
-
-  --color-gold: #c5a15b;
-  --color-gold-hover: #d8b875;
-  --color-text: #eee9df;
-  --color-muted: #a6a8b1;
-
-  --color-success: #78a989;
-  --color-danger: #c87979;
-  --color-warning: #d5ad68;
-  --color-info: #82a8c9;
-
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-
-  --shadow-card: 0 8px 24px rgb(0 0 0 / 18%);
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #171923;
+  --bg2: #1d2030;
+  --s: #202431;
+  --s2: #282e3d;
+  --bd: #3b4050;
+  --gold: #c5a15b;
+  --tx: #eee9df;
+  --mu: #a6a8b1;
+  --ok: #78a989;
+  --ko: #c87979;
+  --wa: #d5ad68;
+  --in: #82a8c9;
+  --pri: #c5a15b;
+  --pritx: #1a1710;
+  --prio: #c5a15b;
+  --kotx: #1a1010;
+  --side: #202431;
+  --sidetx: #eee9df;
+  --sidemu: #a6a8b1;
+  --sideact: #c5a15b;
+  --sideactbg: rgba(197, 161, 91, 0.14);
+  --sideh: rgba(197, 161, 91, 0.08);
+  --ov: rgba(0, 0, 0, 0.6);
 }

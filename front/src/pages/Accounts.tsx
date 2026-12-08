@@ -1,309 +1,166 @@
-import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
-import {
-  getSolde,
-  getTransactions,
-  createTransaction
-} from '../services/comptes'
+import { getTransactions, createTransaction } from '../services/comptes'
+import type { Transaction, TypeTransaction } from '../services/comptes'
+import Chip from '../components/Chip'
+import { useApp } from '../context/AppContext'
+import { delai, fmt, formaterDate, messageErreur } from '../lib'
 
-import type {
-  Transaction,
-  SensTransaction
-} from '../services/comptes'
-
-import './Accounts.css'
-
-const TYPES_LIBELLES: Record<string, string> = {
-  ACOMPTE: 'Acompte de mission',
-  SOLDE: 'Solde de mission',
+const TYPES: Record<TypeTransaction, string> = {
+  ACOMPTE: 'Acompte',
+  SOLDE: 'Solde',
   PAIEMENT_AVENTURIER: 'Paiement aventurier',
   ACHAT: 'Achat',
-  MANUEL: 'Opération manuelle'
+  MANUEL: 'Manuel'
 }
 
-function formaterBronze(montant: number) {
-  return `${Math.abs(montant).toLocaleString('fr-FR')} bronze`
-}
-
-function formaterDate(date: string) {
-  const valeur = new Date(date)
-
-  if (Number.isNaN(valeur.getTime())) {
-    return date
-  }
-
-  return valeur.toLocaleString('fr-FR', {
-    dateStyle: 'short',
-    timeStyle: 'short'
-  })
-}
+const COLS = 'minmax(0,1fr) minmax(0,3fr) minmax(0,1.6fr) minmax(0,1.4fr)'
 
 function Accounts() {
-  const [solde, setSolde] = useState<number | null>(null)
+  const { solde, refreshSolde, toast } = useApp()
   const [transactions, setTransactions] = useState<Transaction[]>([])
-  const [montant, setMontant] = useState('')
-  const [sens, setSens] = useState<SensTransaction>('CREDIT')
-  const [libelle, setLibelle] = useState('')
   const [loading, setLoading] = useState(true)
+  const [erreur, setErreur] = useState('')
+  const [filtre, setFiltre] = useState<'ALL' | TypeTransaction>('ALL')
+  const [montant, setMontant] = useState('')
+  const [libelle, setLibelle] = useState('')
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
 
-  async function chargerCompte() {
+  const charger = useCallback(async () => {
     try {
-      setError('')
-
-      const [soldeData, transactionsData] = await Promise.all([
-        getSolde(),
-        getTransactions(0, 50)
-      ])
-
-      setSolde(soldeData.soldeBronze)
-      setTransactions(transactionsData.content)
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Impossible de charger les informations du compte.'
-      )
+      setErreur('')
+      const data = await getTransactions(0, 50)
+      setTransactions(data.content)
+    } catch (e) {
+      setErreur(messageErreur(e, 'Impossible de charger les informations du compte.'))
     } finally {
       setLoading(false)
     }
-  }
-
-  useEffect(() => {
-    void chargerCompte()
   }, [])
 
-  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
+  useEffect(() => {
+    void charger()
+  }, [charger])
 
-    const montantValue = Number(montant)
-    const libelleNormalise = libelle.trim()
-
-    if (
-      montant.trim() === '' ||
-      !Number.isSafeInteger(montantValue) ||
-      montantValue <= 0
-    ) {
-      setError('Le montant doit être un entier strictement positif en bronze.')
+  async function mouvement(sens: 'CREDIT' | 'DEBIT') {
+    const m = Number(montant)
+    const l = libelle.trim()
+    if (montant.trim() === '' || !Number.isSafeInteger(m) || m <= 0) {
+      toast('Saisis un montant positif.', false)
       return
     }
-
-    if (!libelleNormalise) {
-      setError('Le libellé de la transaction est obligatoire.')
+    if (!l) {
+      toast('Saisis un libellé.', false)
       return
     }
-
+    if (sens === 'DEBIT' && solde !== null && m > solde) {
+      toast(`Retrait impossible : le trésor ne contient que ${fmt(solde)}.`, false)
+      return
+    }
     try {
       setSaving(true)
-      setError('')
-      setSuccess('')
-
-      await createTransaction({
-        montantBronze: montantValue,
-        sens,
-        libelle: libelleNormalise
-      })
-
+      await createTransaction({ montantBronze: m, sens, libelle: l })
       setMontant('')
       setLibelle('')
-
-      await chargerCompte()
-      setSuccess(
-        sens === 'CREDIT'
-          ? 'Le crédit a bien été enregistré.'
-          : 'Le débit a bien été enregistré.'
-      )
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Impossible d’enregistrer cette transaction.'
-      )
+      await Promise.all([charger(), refreshSolde()])
+      toast(`${sens === 'CREDIT' ? 'Ajout' : 'Retrait'} de ${fmt(m)} enregistré.`)
+    } catch (e) {
+      toast(messageErreur(e, 'L’opération a échoué.'), false)
     } finally {
       setSaving(false)
     }
   }
 
-  if (loading) {
-    return (
-      <main className="accounts-page">
-        <div className="accounts-loading">
-          <span>✧</span>
-          <p>Ouverture du coffre de la guilde...</p>
-        </div>
-      </main>
-    )
-  }
+  const liste = transactions.filter(t => filtre === 'ALL' || t.type === filtre)
+
+  if (loading) return <div className="loading">Ouverture du coffre de la guilde…</div>
 
   return (
-    <main className="accounts-page">
-      <header className="accounts-header">
-        <div>
-          <p className="accounts-eyebrow">Trésorerie de la guilde</p>
-          <h1>Le coffre de la guilde</h1>
-          <p className="accounts-intro">
-            Consultez vos réserves et suivez les mouvements financiers.
-          </p>
-        </div>
-        <span className="accounts-header-icon" aria-hidden="true">♜</span>
-      </header>
+    <div className="view">
+      <div>
+        <h1 className="page-title">Trésorerie</h1>
+        <p className="page-sub">Solde, historique des transactions et mouvements manuels.</p>
+      </div>
 
-      {error && (
-        <p role="alert" className="accounts-message accounts-message-error">
-          <span>⚠</span> {error}
-        </p>
-      )}
+      {erreur && <div className="alert-ko" role="alert">{erreur}</div>}
 
-      {success && (
-        <p role="status" className="accounts-message accounts-message-success">
-          <span>✦</span> {success}
-        </p>
-      )}
-
-      <section className="accounts-balance-card">
-        <div>
-          <p className="accounts-balance-label">Trésor disponible</p>
-          <h2>
-            {solde === null
-              ? 'Indisponible'
-              : solde.toLocaleString('fr-FR')}
-            {solde !== null && <span> bronze</span>}
-          </h2>
-          <p className="accounts-balance-note">
-            Solde actuel du compte de la guilde
-          </p>
-        </div>
-        <span className="accounts-coin" aria-hidden="true">◉</span>
-      </section>
-
-      <section className="accounts-form-section">
-        <div className="accounts-section-heading">
-          <div>
-            <p className="accounts-section-kicker">Gestion du trésor</p>
-            <h2>Enregistrer une opération</h2>
+      <div className="filter-line" style={{ gap: 16, alignItems: 'stretch' }}>
+        <div className="card card-hover" style={{ flex: '1 1 260px' }}>
+          <div className="small muted">Trésor disponible</div>
+          <div style={{ fontFamily: 'Cinzel, Georgia, serif', fontSize: 32, fontWeight: 600, color: 'var(--gold)', marginTop: 6 }}>
+            {solde === null ? '…' : fmt(solde)}
           </div>
-          <span aria-hidden="true">⚖</span>
         </div>
+        <div className="card" style={{ flex: '2 1 400px' }}>
+          <h2 className="card-title" style={{ marginBottom: 10 }}>Mouvement manuel</h2>
+          <div className="actions">
+            <input
+              className="input"
+              style={{ width: 175 }}
+              type="number"
+              min="1"
+              aria-label="Montant en bronze"
+              placeholder="Montant (bronze)"
+              value={montant}
+              onChange={e => setMontant(e.target.value)}
+            />
+            <input
+              className="input"
+              style={{ flex: '1 1 160px', width: 'auto' }}
+              aria-label="Libellé"
+              placeholder="Libellé"
+              value={libelle}
+              onChange={e => setLibelle(e.target.value)}
+            />
+            <button type="button" className="btn" disabled={saving} onClick={() => void mouvement('CREDIT')}>
+              + Ajouter
+            </button>
+            <button type="button" className="btn btn-danger" disabled={saving} onClick={() => void mouvement('DEBIT')}>
+              − Retirer
+            </button>
+          </div>
+        </div>
+      </div>
 
-        <form onSubmit={handleSubmit} className="accounts-form">
-          <div className="accounts-form-grid">
-            <div className="accounts-form-group">
-              <label htmlFor="transaction-sens">Type d'opération</label>
-              <select
-                id="transaction-sens"
-                value={sens}
-                onChange={e => setSens(e.target.value as SensTransaction)}
-              >
-                <option value="CREDIT">Ajouter au compte</option>
-                <option value="DEBIT">Retirer du compte</option>
-              </select>
-            </div>
-
-            <div className="accounts-form-group">
-              <label htmlFor="transaction-montant">Montant (bronze)</label>
-              <input
-                id="transaction-montant"
-                type="number"
-                min="1"
-                step="1"
-                value={montant}
-                onChange={e => setMontant(e.target.value)}
-                placeholder="Ex. : 500"
-                required
+      <div className="card card-flat">
+        <div style={{ minWidth: 640 }}>
+          <div className="card-title" style={{ padding: '16px 18px 8px', fontWeight: 600 }}>
+            Historique des transactions
+          </div>
+          <div className="filter-line" style={{ padding: '4px 18px 12px' }}>
+            <Chip label="Toutes" count={transactions.length} on={filtre === 'ALL'} onClick={() => setFiltre('ALL')} />
+            {(Object.keys(TYPES) as TypeTransaction[]).map(k => (
+              <Chip
+                key={k}
+                label={TYPES[k]}
+                count={transactions.filter(t => t.type === k).length}
+                on={filtre === k}
+                onClick={() => setFiltre(k)}
               />
-            </div>
-
-            <div className="accounts-form-group accounts-form-group-full">
-              <label htmlFor="transaction-libelle">Libellé</label>
-              <input
-                id="transaction-libelle"
-                value={libelle}
-                onChange={e => setLibelle(e.target.value)}
-                placeholder="Ex. : Récompense exceptionnelle"
-                required
-              />
-            </div>
+            ))}
           </div>
-
-          <p className="accounts-form-hint">
-            Les opérations enregistrées sont définitives. Une correction
-            doit être effectuée par une nouvelle transaction.
-          </p>
-
-          <button
-            type="submit"
-            className="accounts-submit-button"
-            disabled={saving}
-          >
-            {saving
-              ? 'Enregistrement...'
-              : sens === 'CREDIT'
-                ? 'Ajouter au trésor'
-                : 'Retirer du trésor'}
-          </button>
-        </form>
-      </section>
-
-      <section className="accounts-history-section">
-        <div className="accounts-section-heading">
-          <div>
-            <p className="accounts-section-kicker">Registre financier</p>
-            <h2>Historique des transactions</h2>
+          <div className="t-head" style={{ gridTemplateColumns: COLS, padding: '8px 18px' }}>
+            <span>Date</span><span>Libellé</span><span>Type</span><span>Montant</span>
           </div>
-          <span className="accounts-history-count">
-            {transactions.length} opération{transactions.length > 1 ? 's' : ''}
-          </span>
+          {liste.map((t, i) => (
+            <div
+              key={t.id}
+              className="t-row row-anim"
+              style={{ gridTemplateColumns: COLS, animationDelay: delai(i) }}
+            >
+              <span>{formaterDate(t.date)}</span>
+              <span>{t.libelle}</span>
+              <span className="muted">{TYPES[t.type] ?? t.type}</span>
+              <b style={{ color: t.montantBronze >= 0 ? 'var(--ok)' : 'var(--ko)' }}>
+                {t.montantBronze >= 0 ? '+' : '−'}
+                {Math.abs(t.montantBronze).toLocaleString('fr-FR')} bronze
+              </b>
+            </div>
+          ))}
+          {liste.length === 0 && <div className="t-empty">Aucune transaction pour ce filtre.</div>}
         </div>
-
-        {transactions.length === 0 ? (
-          <div className="accounts-empty">
-            <span>✧</span>
-            <p>Aucune transaction enregistrée.</p>
-          </div>
-        ) : (
-          <div className="accounts-table-container">
-            <table className="accounts-table">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Libellé</th>
-                  <th>Catégorie</th>
-                  <th>Montant</th>
-                </tr>
-              </thead>
-              <tbody>
-                {transactions.map(transaction => (
-                  <tr key={transaction.id}>
-                    <td>{formaterDate(transaction.date)}</td>
-                    <td className="accounts-transaction-label">
-                      {transaction.libelle}
-                    </td>
-                    <td>
-                      <span className="accounts-type-tag">
-                        {TYPES_LIBELLES[transaction.type] ?? transaction.type}
-                      </span>
-                    </td>
-                    <td
-                      className={
-                        transaction.montantBronze >= 0
-                          ? 'accounts-amount-positive'
-                          : 'accounts-amount-negative'
-                      }
-                    >
-                      {transaction.montantBronze > 0 ? '+' : ''}
-                      {formaterBronze(transaction.montantBronze)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-    </main>
+      </div>
+    </div>
   )
 }
 

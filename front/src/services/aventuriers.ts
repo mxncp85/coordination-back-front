@@ -19,6 +19,13 @@ export function createAventurier(payload: AventurierPayload) {
   })
 }
 
+export function updateAventurier(id: number, payload: AventurierPayload) {
+  return apiRequest<Aventurier>(`/api/aventuriers/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload)
+  })
+}
+
 export function deleteAventurier(id: number) {
   return apiRequest<void>(`/api/aventuriers/${id}`, {
     method: 'DELETE'
