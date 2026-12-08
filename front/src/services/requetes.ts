@@ -1,4 +1,5 @@
 import { apiRequest } from './api'
+import type { Page } from './comptes'
 import type { Requete } from '../types/requetes'
 
 export interface RequetePayload {
@@ -19,7 +20,10 @@ const post = <T>(path: string, body?: unknown) =>
     body: body === undefined ? undefined : JSON.stringify(body)
   })
 
-export const getRequetes = () => apiRequest<Requete[]>(base)
+export async function getRequetes() {
+  const page = await apiRequest<Page<Requete>>(`${base}?size=100`)
+  return page.content
+}
 
 export const createRequete = (payload: RequetePayload) =>
   post<Requete>(base, payload)

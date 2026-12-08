@@ -1,4 +1,5 @@
 import { apiRequest } from './api'
+import type { Page } from './comptes'
 import type { Aventurier } from '../types/models'
 
 export interface AventurierPayload {
@@ -8,8 +9,9 @@ export interface AventurierPayload {
   tauxBaseBronze: number
 }
 
-export function getAventuriers() {
-  return apiRequest<Aventurier[]>('/api/aventuriers')
+export async function getAventuriers() {
+  const page = await apiRequest<Page<Aventurier>>('/api/aventuriers?size=100')
+  return page.content
 }
 
 export function createAventurier(payload: AventurierPayload) {

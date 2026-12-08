@@ -1,4 +1,5 @@
 import { apiRequest } from './api'
+import type { Page } from './comptes'
 import type { Equipement } from '../types/models'
 
 export interface EquipementPayload {
@@ -8,8 +9,9 @@ export interface EquipementPayload {
   prixAchatBronze: number
 }
 
-export function getEquipements() {
-  return apiRequest<Equipement[]>('/api/equipements')
+export async function getEquipements() {
+  const page = await apiRequest<Page<Equipement>>('/api/equipements?size=100')
+  return page.content
 }
 
 export function purchaseEquipement(payload: EquipementPayload) {
