@@ -2,12 +2,8 @@ import { useEffect, useState } from 'react';
 import { QuestSuccessIndicator } from '../components/QuestSuccessIndicator';
 import { TeamProfitabilityIndicator } from '../components/TeamProfitabilityIndicator';
 import { teamApi as defaultTeamApi, type TeamApi } from '../services/teamApi';
-import {
-  PROFILE_LABELS,
-  QUEST_STATUS_LABELS,
-  type Adventurer,
-  type Quest,
-} from '../types/quest';
+import { NOMS_SPECIALITES } from '../lib';
+import { QUEST_STATUS_LABELS, type Adventurer, type Quest } from '../types/quest';
 import { getMissingProfiles, isTeamComplete, periodDurationDays } from '../utils/teamComposition';
 import { formatGold } from '../utils/teamProfitability';
 import '../styles/team.css';
@@ -20,7 +16,11 @@ function AdventurerLine({ adventurer }: { adventurer: Adventurer }) {
     <>
       <span className="team-list__name">
         {adventurer.name}
-        <span className="profile-chip">{PROFILE_LABELS[adventurer.profile]}</span>
+        {adventurer.profiles.map((p) => (
+          <span key={p} className="profile-chip">
+            {NOMS_SPECIALITES[p]}
+          </span>
+        ))}
       </span>
       <span className="team-list__rate">{adventurer.experience} XP</span>
       <span className="team-list__rate">{formatGold(adventurer.dailyRate)} / jour</span>
@@ -76,7 +76,8 @@ export function TeamCompositionPage({ api = defaultTeamApi }: TeamCompositionPag
   if (loading) return <p className="loading">Chargement des quêtes…</p>;
   if (!quest) return <p className="alert-ko">{error ?? 'Aucune quête.'}</p>;
 
-  const validated = quest.status === 'EQUIPE_VALIDEE';
+  // L'équipe n'est modifiable que sur une quête nouvelle
+  const validated = quest.status !== 'NOUVELLE';
   const memberIds = new Set(members.map((m) => m.id));
   const candidates = available.filter((a) => !memberIds.has(a.id));
   const missing = getMissingProfiles(quest.requiredProfiles, members);
@@ -85,6 +86,8 @@ export function TeamCompositionPage({ api = defaultTeamApi }: TeamCompositionPag
   const handleQuestChange = (id: number) => {
     setError(null);
     setSuccess(null);
+    setAvailable([]);
+    setMembers([]);
     setQuestId(id);
   };
 
@@ -156,14 +159,16 @@ export function TeamCompositionPage({ api = defaultTeamApi }: TeamCompositionPag
           <span>Exp. recommandée : {quest.recommendedExperience}</span>
         </div>
 
-        <p className="quest-summary__profiles muted">
-          Profils requis :{' '}
-          {quest.requiredProfiles.map((p, i) => (
-            <span key={`${p}-${i}`} className="profile-chip">
-              {PROFILE_LABELS[p]}
-            </span>
-          ))}
-        </p>
+        {quest.requiredProfiles.length > 0 && (
+          <p className="quest-summary__profiles muted">
+            Profils requis :{' '}
+            {quest.requiredProfiles.map((p, i) => (
+              <span key={`${p}-${i}`} className="profile-chip">
+                {NOMS_SPECIALITES[p]}
+              </span>
+            ))}
+          </p>
+        )}
       </section>
 
       <div className="team-columns">
@@ -216,10 +221,10 @@ export function TeamCompositionPage({ api = defaultTeamApi }: TeamCompositionPag
               {missing.length > 0 ? (
                 <p className="team-feedback team-feedback--warning">
                   Équipe incomplète — il manque :{' '}
-                  {missing.map((p) => PROFILE_LABELS[p]).join(', ')}
+                  {missing.map((p) => NOMS_SPECIALITES[p]).join(', ')}
                 </p>
               ) : (
-                members.length > 0 && (
+                quest.requiredProfiles.length > 0 && members.length > 0 && (
                   <p className="alert-ok team-feedback">Tous les profils requis sont couverts.</p>
                 )
               )}

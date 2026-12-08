@@ -27,11 +27,12 @@ export function messageErreur(err: unknown, defaut: string) {
 /* ---------- Règles métier affichées (reprises de la maquette) ---------- */
 
 export const STATUTS_REQUETE: Record<StatutRequete, [string, string]> = {
-  PLANIFIEE: ['Planifiée', 'var(--in)'],
-  PRETE: ['Équipe prête', 'var(--wa)'],
+  NOUVELLE: ['Nouvelle', 'var(--in)'],
+  EQUIPE_VALIDEE: ['Équipe validée', 'var(--wa)'],
   EN_COURS: ['En cours', 'var(--wa)'],
   REUSSIE: ['Réussie', 'var(--ok)'],
-  ECHOUEE: ['Échouée', 'var(--ko)']
+  ECHOUEE: ['Échouée', 'var(--ko)'],
+  REJETEE: ['Rejetée', 'var(--mu)']
 }
 
 export type CleDispo = 'libre' | 'mission' | 'reserve' | 'repos'
@@ -43,29 +44,29 @@ export interface Dispo {
   info: string
 }
 
-function dateRetour(jours: number) {
-  const d = new Date()
-  d.setDate(d.getDate() + jours)
-  return d.toLocaleDateString('fr-FR')
-}
-
 /** Pourquoi un aventurier peut (ou non) partir en mission. */
-export function disponibilite(
-  a: Aventurier,
-  requetes: Requete[],
-  exclureId = 0
-): Dispo {
+export function disponibilite(a: Aventurier, requetes: Requete[]): Dispo {
   const mission = requetes.find(
     q => q.statut === 'EN_COURS' && q.equipeIds.includes(a.id)
   )
+  // Pour le back, un aventurier d'une équipe validée est déjà EN_MISSION : on regarde donc la réservation avant
+  const reserve = requetes.find(
+    q => q.statut === 'EQUIPE_VALIDEE' && q.equipeIds.includes(a.id)
+  )
+  if (!mission && reserve) {
+    return {
+      k: 'reserve',
+      tag: 'Réservé',
+      c: 'var(--in)',
+      info: `Équipe validée pour « ${reserve.nom} »`
+    }
+  }
   if (mission || a.statut === 'EN_MISSION') {
     return {
       k: 'mission',
       tag: 'En mission',
       c: 'var(--wa)',
-      info: mission
-        ? `« ${mission.nom} », avancement ${mission.avancement} %`
-        : ''
+      info: mission ? `« ${mission.nom} »` : ''
     }
   }
   if (a.statut === 'EN_REPOS') {
@@ -73,24 +74,7 @@ export function disponibilite(
       k: 'repos',
       tag: 'En repos',
       c: 'var(--ko)',
-      info:
-        a.joursRepos !== undefined
-          ? `${a.joursRepos} j restants, de retour le ${dateRetour(a.joursRepos)}`
-          : ''
-    }
-  }
-  const reserve = requetes.find(
-    q =>
-      q.statut === 'PRETE' &&
-      q.id !== exclureId &&
-      q.equipeIds.includes(a.id)
-  )
-  if (reserve) {
-    return {
-      k: 'reserve',
-      tag: 'Réservé',
-      c: 'var(--in)',
-      info: `Équipe validée pour « ${reserve.nom} »`
+      info: a.disponibleLe ? `De retour le ${formaterDate(a.disponibleLe)}` : ''
     }
   }
   return { k: 'libre', tag: 'Disponible', c: 'var(--ok)', info: '' }
@@ -102,19 +86,7 @@ export function coutEquipe(q: Requete, aventuriers: Aventurier[]) {
       s + (aventuriers.find(a => a.id === id)?.tauxJournalierBronze ?? 0),
     0
   )
-  return total * q.dureeEstimeeJours
-}
-
-/** Chance de réussite (%) selon l'expérience de l'équipe et le niveau. */
-export function chanceReussite(q: Requete, aventuriers: Aventurier[]) {
-  if (!q.equipeIds.length) return 0
-  const p =
-    q.equipeIds.reduce(
-      (s, id) => s + (aventuriers.find(a => a.id === id)?.experience ?? 0),
-      0
-    ) +
-    q.equipeIds.length * 10
-  return Math.min(95, Math.max(5, Math.round((100 * p) / (p + q.niveau * 45))))
+  return total * q.dureeJours
 }
 
 export const NOMS_SPECIALITES: Record<Specialite, string> = {

@@ -5,9 +5,7 @@ import {
   createRequete,
   setEquipe,
   validerEquipe,
-  deverrouillerEquipe,
   lancerRequete,
-  avancerRequete,
   cloturerRequete
 } from '../services/requetes'
 import { getAventuriers } from '../services/aventuriers'
@@ -19,7 +17,6 @@ import { useApp } from '../context/AppContext'
 import {
   NOMS_SPECIALITES,
   STATUTS_REQUETE,
-  chanceReussite,
   coutEquipe,
   delai,
   disponibilite,
@@ -28,8 +25,12 @@ import {
   initiales,
   messageErreur
 } from '../lib'
+import { computeQuestSuccess, formatChance } from '../utils/questSuccess'
 
-type Tri = 'prime' | 'date' | 'niv'
+// À passer à true quand le back aura les routes /depart et /cloture
+const MISSIONS_PRETES = false
+
+type Tri = 'prime' | 'date' | 'exp'
 
 const COLS =
   'minmax(0,2.2fr) minmax(0,1.5fr) minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr)'
@@ -38,7 +39,6 @@ const ETAPES = [
   'Composer l’équipe',
   'Valider l’équipe',
   'Lancer la quête',
-  'Suivi',
   'Clôture'
 ]
 
@@ -48,7 +48,8 @@ interface FormQuete {
   duree: string
   per: string
   prime: string
-  niv: string
+  exp: string
+  xp: string
   desc: string
 }
 
@@ -58,7 +59,8 @@ const FORM_VIDE: FormQuete = {
   duree: '',
   per: '',
   prime: '',
-  niv: '2',
+  exp: '',
+  xp: '',
   desc: ''
 }
 
@@ -72,7 +74,7 @@ function Quests() {
   // filtres
   const [q, setQ] = useState('')
   const [statut, setStatut] = useState<'ALL' | StatutRequete>('ALL')
-  const [niveau, setNiveau] = useState(0)
+  const [expMax, setExpMax] = useState('')
   const [cmd, setCmd] = useState('ALL')
   const [tri, setTri] = useState<Tri>('prime')
   const [dir, setDir] = useState(-1)
@@ -111,13 +113,13 @@ function Quests() {
     const cle: Record<Tri, (r: Requete) => string | number> = {
       prime: r => r.primeBronze,
       date: r => r.datePeremption,
-      niv: r => r.niveau
+      exp: r => r.expRecommandee
     }
     return requetes
       .filter(
         r =>
           (statut === 'ALL' || r.statut === statut) &&
-          (!niveau || r.niveau === niveau) &&
+          (!expMax || r.expRecommandee <= Number(expMax)) &&
           (cmd === 'ALL' || r.commanditaire === cmd) &&
           (!q || `${r.nom} ${r.commanditaire}`.toLowerCase().includes(q.toLowerCase()))
       )
@@ -126,7 +128,7 @@ function Quests() {
         const y = cle[tri](b)
         return (x < y ? -1 : x > y ? 1 : 0) * dir
       })
-  }, [requetes, statut, niveau, cmd, q, tri, dir])
+  }, [requetes, statut, expMax, cmd, q, tri, dir])
 
   function changerTri(t: Tri) {
     if (tri === t) setDir(-dir)
@@ -139,7 +141,7 @@ function Quests() {
   function reset() {
     setQ('')
     setStatut('ALL')
-    setNiveau(0)
+    setExpMax('')
     setCmd('ALL')
     setTri('prime')
     setDir(-1)
@@ -150,13 +152,17 @@ function Quests() {
     if (!form) return
     const duree = parseInt(form.duree, 10)
     const prime = parseInt(form.prime, 10)
+    const exp = Number(form.exp)
+    const xp = Number(form.xp)
     const erreurs: string[] = []
     if (!form.nom.trim()) erreurs.push('Le nom est obligatoire.')
     if (!form.cmd.trim()) erreurs.push('Le commanditaire est obligatoire.')
     if (!(duree > 0)) erreurs.push('La durée doit être positive.')
     if (!(prime > 0)) erreurs.push('La prime doit être positive.')
-    if (!form.per || form.per <= new Date().toISOString().slice(0, 10))
-      erreurs.push('La date de péremption doit être dans le futur.')
+    if (!Number.isInteger(exp) || exp < 0 || !Number.isInteger(xp) || xp < 0)
+      erreurs.push('L’expérience doit être un nombre entier positif ou nul.')
+    if (!form.per || form.per < new Date().toISOString().slice(0, 10))
+      erreurs.push('La date de péremption ne peut pas être passée.')
     if (erreurs.length) {
       setErr(erreurs.join(' '))
       return
@@ -167,10 +173,11 @@ function Quests() {
         nom: form.nom.trim(),
         description: form.desc.trim() || 'Aucune description.',
         commanditaire: form.cmd.trim(),
-        dureeEstimeeJours: duree,
+        dureeJours: duree,
         datePeremption: form.per,
         primeBronze: prime,
-        niveau: parseInt(form.niv, 10)
+        expRecommandee: exp,
+        xpGagnee: xp
       })
       setForm(null)
       setErr('')
@@ -247,7 +254,7 @@ function Quests() {
             onChange={e => setQ(e.target.value)}
           />
           <span className="small muted">Trier par</span>
-          {([['prime', 'Prime'], ['date', 'Échéance'], ['niv', 'Niveau']] as [Tri, string][]).map(
+          {([['prime', 'Prime'], ['date', 'Échéance'], ['exp', 'Exp. recommandée']] as [Tri, string][]).map(
             ([k, l]) => (
               <Chip
                 key={k}
@@ -272,10 +279,16 @@ function Quests() {
           ))}
         </div>
         <div className="filter-line">
-          <span className="filter-name">Niveau</span>
-          {[0, 1, 2, 3, 4, 5].map(n => (
-            <Chip key={n} label={n ? '★'.repeat(n) : 'Tous'} on={niveau === n} onClick={() => setNiveau(n)} />
-          ))}
+          <label className="label label-inline">
+            Exp. recommandée max
+            <input
+              className="input input-auto input-sm"
+              type="number"
+              min="0"
+              value={expMax}
+              onChange={e => setExpMax(e.target.value)}
+            />
+          </label>
           <label className="label label-inline">
             Commanditaire
             <select
@@ -295,8 +308,8 @@ function Quests() {
       <div className="card card-flat">
         <div style={{ minWidth: 860 }}>
           <div className="t-head" style={{ gridTemplateColumns: COLS }}>
-            <span>Quête</span><span>Commanditaire</span><span>Niveau</span><span>Prime</span>
-            <span>Échéance</span><span>Statut</span><span>Avancement</span>
+            <span>Quête</span><span>Commanditaire</span><span>Exp. rec.</span><span>Prime</span>
+            <span>Échéance</span><span>Statut</span><span>Durée</span>
           </div>
           {liste.map((r, i) => {
             const [label, couleur] = STATUTS_REQUETE[r.statut]
@@ -316,11 +329,11 @@ function Quests() {
               >
                 <b>{r.nom}</b>
                 <span>{r.commanditaire}</span>
-                <span style={{ color: 'var(--gold)' }}>{'★'.repeat(r.niveau)}</span>
+                <span>{r.expRecommandee}</span>
                 <span>{fmt(r.primeBronze)}</span>
                 <span>{formaterDate(r.datePeremption)}</span>
                 <span><span className="tag" style={{ color: couleur }}>{label}</span></span>
-                <span className="bar"><i style={{ width: `${r.avancement}%`, background: 'var(--gold)' }} /></span>
+                <span>{r.dureeJours} j</span>
               </button>
             )
           })}
@@ -356,12 +369,11 @@ function Quests() {
             <label className="label">Prime (bronze)
               <input className="input" type="number" min="1" placeholder="Ex. 1800" value={form.prime} onChange={e => setForm({ ...form, prime: e.target.value })} />
             </label>
-            <label className="label">Niveau
-              <select className="input" value={form.niv} onChange={e => setForm({ ...form, niv: e.target.value })}>
-                {[1, 2, 3, 4, 5].map(n => (
-                  <option key={n} value={n}>{n} {'★'.repeat(n)}</option>
-                ))}
-              </select>
+            <label className="label">Expérience recommandée
+              <input className="input" type="number" min="0" placeholder="Ex. 100" value={form.exp} onChange={e => setForm({ ...form, exp: e.target.value })} />
+            </label>
+            <label className="label">XP gagnée par membre
+              <input className="input" type="number" min="0" placeholder="Ex. 20" value={form.xp} onChange={e => setForm({ ...form, xp: e.target.value })} />
             </label>
           </div>
           <label className="label">Description
@@ -369,7 +381,7 @@ function Quests() {
           </label>
           {err && <div className="alert-ko" role="alert">{err}</div>}
           <div className="small muted">
-            Les champs sont contrôlés : durée et prime positives, date dans le futur.
+            Les champs sont contrôlés : durée et prime positives, date non passée.
           </div>
           <div className="actions">
             <button type="button" className="btn" disabled={busy} onClick={() => void soumettre()}>Enregistrer</button>
@@ -390,16 +402,13 @@ function Quests() {
           onToggleLibres={() => setLibresSeulement(v => !v)}
           onClose={fermerDetail}
           onAdd={id =>
-            void action(() => setEquipe(sel.id, [...sel.equipeIds, id]), '')
+            void action(() => setEquipe(sel, [...sel.equipeIds, id]), '')
           }
           onRemove={id =>
-            void action(() => setEquipe(sel.id, sel.equipeIds.filter(x => x !== id)), '')
+            void action(() => setEquipe(sel, sel.equipeIds.filter(x => x !== id)), '')
           }
           onValidate={() =>
-            void action(() => validerEquipe(sel.id), 'Équipe validée : tu peux maintenant lancer la quête.')
-          }
-          onUnvalidate={() =>
-            void action(() => deverrouillerEquipe(sel.id), 'Équipe déverrouillée : tu peux la modifier.')
+            void action(() => validerEquipe(sel.id), 'Équipe validée.')
           }
           onLaunch={() =>
             void action(
@@ -408,7 +417,6 @@ function Quests() {
               true
             )
           }
-          onProgress={() => void action(() => avancerRequete(sel.id, 15), '')}
           onClose2={ok =>
             void action(
               () => cloturerRequete(sel.id, ok),
@@ -438,29 +446,27 @@ interface DetailProps {
   onAdd: (id: number) => void
   onRemove: (id: number) => void
   onValidate: () => void
-  onUnvalidate: () => void
   onLaunch: () => void
-  onProgress: () => void
   onClose2: (ok: boolean) => void
 }
 
 function DetailQuete(p: DetailProps) {
   const { q, aventuriers, requetes } = p
   const [label, couleur] = STATUTS_REQUETE[q.statut]
-  const planifiee = q.statut === 'PLANIFIEE'
-  const prete = q.statut === 'PRETE'
+  const nouvelle = q.statut === 'NOUVELLE'
+  const validee = q.statut === 'EQUIPE_VALIDEE'
   const enCours = q.statut === 'EN_COURS'
   const terminee = q.statut === 'REUSSIE' || q.statut === 'ECHOUEE'
 
-  const tq = chanceReussite(q, aventuriers)
   const cout = coutEquipe(q, aventuriers)
-  const cur = terminee ? 6 : enCours ? 4 : prete ? 3 : q.equipeIds.length ? 2 : 1
+  const cur = terminee ? 5 : enCours ? 4 : validee ? 3 : q.equipeIds.length ? 2 : 1
   const equipe = q.equipeIds
     .map(id => aventuriers.find(a => a.id === id))
     .filter((a): a is Aventurier => !!a)
+  const tq = computeQuestSuccess(equipe, q.expRecommandee)
 
   const guilde = aventuriers
-    .map(a => ({ a, v: disponibilite(a, requetes, q.id), dans: q.equipeIds.includes(a.id) }))
+    .map(a => ({ a, v: disponibilite(a, requetes), dans: q.equipeIds.includes(a.id) }))
     .filter(o => !p.libres || o.dans || o.v.k === 'libre')
 
   return (
@@ -474,7 +480,7 @@ function DetailQuete(p: DetailProps) {
           <p className="muted" style={{ margin: '8px 0 0', fontSize: 14, lineHeight: 1.5 }}>
             {q.description}
             <br />
-            {q.commanditaire} · niveau {q.niveau} {'★'.repeat(q.niveau)} · {q.dureeEstimeeJours} jours · échéance {formaterDate(q.datePeremption)}
+            {q.commanditaire} · exp. recommandée {q.expRecommandee} · {q.dureeJours} jours · échéance {formaterDate(q.datePeremption)}
           </p>
         </div>
         <button type="button" className="chip chip-close" aria-label="Fermer le détail" onClick={p.onClose}>×</button>
@@ -511,8 +517,8 @@ function DetailQuete(p: DetailProps) {
         <Stat titre="Prime" valeur={fmt(q.primeBronze)} />
         <Stat
           titre="Chance de réussite (Tq)"
-          valeur={q.equipeIds.length ? `${tq} %` : '—'}
-          couleur={tq >= 60 ? 'var(--ok)' : tq >= 40 ? 'var(--wa)' : 'var(--ko)'}
+          valeur={formatChance(tq)}
+          couleur={tq === null ? undefined : tq >= 0.6 ? 'var(--ok)' : tq >= 0.4 ? 'var(--wa)' : 'var(--ko)'}
         />
         <Stat
           titre="Coût de l’équipe / prime"
@@ -521,12 +527,12 @@ function DetailQuete(p: DetailProps) {
         />
       </div>
 
-      {(planifiee || prete) && (
+      {(nouvelle || validee) && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'flex-start' }}>
           <section style={{ flex: '1.2 1 440px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div className="page-head" style={{ alignItems: 'center' }}>
               <h3 className="card-title">Aventuriers de la guilde</h3>
-              {planifiee && (
+              {nouvelle && (
                 <Chip label="Seulement les disponibles" on={p.libres} onClick={p.onToggleLibres} />
               )}
             </div>
@@ -556,7 +562,7 @@ function DetailQuete(p: DetailProps) {
                     <span className="muted">{dans ? 'Sélectionné pour cette quête' : v.info}</span>
                   </div>
                 </div>
-                {planifiee && !dans && v.k === 'libre' && (
+                {nouvelle && !dans && v.k === 'libre' && (
                   <button type="button" className="btn" disabled={p.busy} aria-label={`Ajouter ${a.nom}`} onClick={() => p.onAdd(a.id)}>
                     Ajouter
                   </button>
@@ -570,8 +576,8 @@ function DetailQuete(p: DetailProps) {
             <div className="card card-stack" style={{ gap: 10 }}>
               <div className="page-head" style={{ alignItems: 'center', flexWrap: 'nowrap' }}>
                 <h3 className="card-title">Équipe sélectionnée ({equipe.length})</h3>
-                <span className="tag" style={{ color: prete ? 'var(--ok)' : 'var(--wa)' }}>
-                  {prete ? 'Validée' : 'Non validée'}
+                <span className="tag" style={{ color: validee ? 'var(--ok)' : 'var(--wa)' }}>
+                  {validee ? 'Validée' : 'Non validée'}
                 </span>
               </div>
               {equipe.length === 0 && (
@@ -589,7 +595,7 @@ function DetailQuete(p: DetailProps) {
                     <b>{m.nom}</b>
                     <div className="small muted">{fmt(m.tauxJournalierBronze)} / jour</div>
                   </div>
-                  {planifiee && (
+                  {nouvelle && (
                     <button type="button" className="btn btn-outline btn-sm" disabled={p.busy} aria-label={`Retirer ${m.nom}`} onClick={() => p.onRemove(m.id)}>
                       Retirer
                     </button>
@@ -597,10 +603,10 @@ function DetailQuete(p: DetailProps) {
                 </div>
               ))}
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, borderTop: '1px solid var(--bd)', paddingTop: 10 }}>
-                <span className="muted">Coût de l’équipe ({q.dureeEstimeeJours} j)</span>
+                <span className="muted">Coût de l’équipe ({q.dureeJours} j)</span>
                 <b>{fmt(cout)}</b>
               </div>
-              {planifiee && (
+              {nouvelle && (
                 <>
                   <button
                     type="button"
@@ -612,18 +618,18 @@ function DetailQuete(p: DetailProps) {
                     Valider l’équipe
                   </button>
                   <div className="small muted" style={{ fontSize: 12 }}>
-                    La validation verrouille l’équipe : il faut la valider avant de lancer la quête.
+                    La validation verrouille l’équipe : elle ne sera plus modifiable.
                   </div>
                 </>
               )}
-              {prete && (
+              {validee && (
                 <>
-                  <button type="button" className="btn" disabled={p.busy} onClick={p.onLaunch}>
+                  <button type="button" className="btn" disabled={p.busy || !MISSIONS_PRETES} style={{ opacity: MISSIONS_PRETES ? 1 : 0.5 }} onClick={p.onLaunch}>
                     Lancer la quête (acompte 20 % : {fmt(q.primeBronze * 0.2)})
                   </button>
-                  <button type="button" className="btn btn-outline" disabled={p.busy} onClick={p.onUnvalidate}>
-                    Modifier l’équipe
-                  </button>
+                  {!MISSIONS_PRETES && (
+                    <div className="small muted">Le lancement des quêtes arrive bientôt.</div>
+                  )}
                 </>
               )}
             </div>
@@ -633,17 +639,19 @@ function DetailQuete(p: DetailProps) {
 
       {enCours && (
         <div className="card card-stack">
-          <h3 className="card-title">Avancement {q.avancement} %</h3>
-          <div className="bar"><i style={{ width: `${q.avancement}%`, background: 'var(--gold)' }} /></div>
+          <h3 className="card-title">Mission en cours</h3>
           <div className="muted" style={{ fontSize: 14 }}>
             Équipe en mission : {equipe.map(m => m.nom).join(', ') || 'aucun'}. Acompte de {fmt(q.primeBronze * 0.2)} déjà encaissé.
           </div>
           <div className="actions">
-            <button type="button" className="btn btn-outline" disabled={p.busy} onClick={p.onProgress}>+ 15 % d’avancement</button>
-            <button type="button" className="btn" disabled={p.busy} onClick={() => p.onClose2(true)}>Clôturer : succès</button>
-            <button type="button" className="btn btn-danger" disabled={p.busy} onClick={() => p.onClose2(false)}>Clôturer : échec</button>
+            <button type="button" className="btn" disabled={p.busy || !MISSIONS_PRETES} onClick={() => p.onClose2(true)}>Clôturer : succès</button>
+            <button type="button" className="btn btn-danger" disabled={p.busy || !MISSIONS_PRETES} onClick={() => p.onClose2(false)}>Clôturer : échec</button>
           </div>
         </div>
+      )}
+
+      {q.statut === 'REJETEE' && (
+        <div className="alert-ko">Requête expirée sans équipe validée.</div>
       )}
 
       {terminee && (

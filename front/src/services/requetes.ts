@@ -6,10 +6,18 @@ export interface RequetePayload {
   nom: string
   description: string
   commanditaire: string
-  dureeEstimeeJours: number
+  dureeJours: number
   datePeremption: string
   primeBronze: number
-  niveau: number
+  expRecommandee: number
+  xpGagnee: number
+}
+
+type RequeteSansEquipe = Omit<Requete, 'equipeIds' | 'equipementIds'>
+
+interface Equipe {
+  membres: { aventurierId: number }[]
+  equipementIds: number[]
 }
 
 const base = '/api/requetes'
@@ -20,31 +28,36 @@ const post = <T>(path: string, body?: unknown) =>
     body: body === undefined ? undefined : JSON.stringify(body)
   })
 
-export async function getRequetes() {
-  const page = await apiRequest<Page<Requete>>(`${base}?size=100`)
-  return page.content
+// L'API ne renvoie pas l'équipe dans la liste : un appel de plus par requête
+export async function getRequetes(): Promise<Requete[]> {
+  const page = await apiRequest<Page<RequeteSansEquipe>>(`${base}?size=100`)
+  return Promise.all(
+    page.content.map(async r => {
+      const equipe = await apiRequest<Equipe>(`${base}/${r.id}/equipe`)
+      return {
+        ...r,
+        equipeIds: equipe.membres.map(m => m.aventurierId),
+        equipementIds: equipe.equipementIds
+      }
+    })
+  )
 }
 
 export const createRequete = (payload: RequetePayload) =>
-  post<Requete>(base, payload)
+  post<RequeteSansEquipe>(base, payload)
 
-export const setEquipe = (id: number, aventurierIds: number[]) =>
-  apiRequest<Requete>(`${base}/${id}/equipe`, {
+// Le PUT remplace toute la composition, équipements compris
+export const setEquipe = (requete: Requete, aventurierIds: number[]) =>
+  apiRequest<Equipe>(`${base}/${requete.id}/equipe`, {
     method: 'PUT',
-    body: JSON.stringify({ aventurierIds })
+    body: JSON.stringify({ aventurierIds, equipementIds: requete.equipementIds })
   })
 
 export const validerEquipe = (id: number) =>
-  post<Requete>(`${base}/${id}/validation`)
-
-export const deverrouillerEquipe = (id: number) =>
-  apiRequest<Requete>(`${base}/${id}/validation`, { method: 'DELETE' })
+  post<Equipe>(`${base}/${id}/equipe/validation`)
 
 export const lancerRequete = (id: number) =>
-  post<Requete>(`${base}/${id}/lancement`)
-
-export const avancerRequete = (id: number, pourcentage: number) =>
-  post<Requete>(`${base}/${id}/avancement`, { pourcentage })
+  post<unknown>(`${base}/${id}/depart`)
 
 export const cloturerRequete = (id: number, succes: boolean) =>
-  post<Requete>(`${base}/${id}/cloture`, { succes })
+  post<unknown>(`${base}/${id}/cloture`, { resultat: succes ? 'SUCCES' : 'ECHEC' })

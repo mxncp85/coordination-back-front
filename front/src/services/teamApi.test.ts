@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createInitialMockState, createMockTeamApi, type TeamApi } from './teamApi';
+import type { TeamApi } from './teamApi';
+import { createInitialMockState, createMockTeamApi } from './teamApi.mock';
 
 describe('mock TeamApi', () => {
   let api: TeamApi;
@@ -14,8 +15,8 @@ describe('mock TeamApi', () => {
   });
 
   it('refuse de valider une équipe incomplète', async () => {
-    await expect(api.validateTeam(1, [1, 3])).rejects.toThrow(/incomplète.*Soigneur/);
-    expect((await api.getQuests())[0].status).toBe('OUVERTE');
+    await expect(api.validateTeam(1, [1, 3])).rejects.toThrow(/incomplète.*Prêtre/);
+    expect((await api.getQuests())[0].status).toBe('NOUVELLE');
   });
 
   it('refuse un aventurier indisponible', async () => {
@@ -37,7 +38,7 @@ describe('mock TeamApi', () => {
       title: 'Quête concurrente',
       startDate: '2026-12-04',
       endDate: '2026-12-06',
-      status: 'OUVERTE',
+      status: 'NOUVELLE',
     });
     const isolated = createMockTeamApi(state);
     await isolated.validateTeam(1, [1, 2, 3]);

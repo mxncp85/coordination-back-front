@@ -43,24 +43,28 @@ export function filterAvailableAdventurers(
 
 /**
  * Profils requis non couverts par l'équipe.
- * Un profil requis N fois doit être tenu par N membres distincts.
+ * Un membre peut avoir plusieurs spécialités mais ne couvre qu'un seul profil requis.
  */
-export function getMissingProfiles(required: Profile[], members: Pick<Adventurer, 'profile'>[]): Profile[] {
-  const available = new Map<Profile, number>();
-  for (const m of members) available.set(m.profile, (available.get(m.profile) ?? 0) + 1);
+export function getMissingProfiles(required: Profile[], members: Pick<Adventurer, 'profiles'>[]): Profile[] {
+  const posteParMembre = new Map<number, number>();
 
-  const missing: Profile[] = [];
-  for (const profile of required) {
-    const count = available.get(profile) ?? 0;
-    if (count > 0) available.set(profile, count - 1);
-    else missing.push(profile);
-  }
-  return missing;
+  // Si le membre est déjà pris, on essaie de donner son poste à quelqu'un d'autre
+  const pourvoir = (poste: number, vus: Set<number>): boolean =>
+    members.some((membre, i) => {
+      if (vus.has(i) || !membre.profiles.includes(required[poste])) return false;
+      vus.add(i);
+      const ancien = posteParMembre.get(i);
+      if (ancien !== undefined && !pourvoir(ancien, vus)) return false;
+      posteParMembre.set(i, poste);
+      return true;
+    });
+
+  return required.filter((_, poste) => !pourvoir(poste, new Set()));
 }
 
 /**
  * Équipe complète (hypothèse Q4) : au moins un membre et tous les profils requis couverts.
  */
-export function isTeamComplete(required: Profile[], members: Pick<Adventurer, 'profile'>[]): boolean {
+export function isTeamComplete(required: Profile[], members: Pick<Adventurer, 'profiles'>[]): boolean {
   return members.length > 0 && getMissingProfiles(required, members).length === 0;
 }

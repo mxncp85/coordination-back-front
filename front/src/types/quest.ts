@@ -1,19 +1,18 @@
 import type { TeamMember } from '../utils/teamProfitability';
+import type { Specialite } from './models';
+import type { StatutRequete } from './requetes';
 
-export type Profile = 'GUERRIER' | 'MAGE' | 'SOIGNEUR' | 'ECLAIREUR';
+export type Profile = Specialite;
 
-export const PROFILE_LABELS: Record<Profile, string> = {
-  GUERRIER: 'Guerrier',
-  MAGE: 'Mage',
-  SOIGNEUR: 'Soigneur',
-  ECLAIREUR: 'Éclaireur',
-};
-
-export type QuestStatus = 'OUVERTE' | 'EQUIPE_VALIDEE';
+export type QuestStatus = StatutRequete;
 
 export const QUEST_STATUS_LABELS: Record<QuestStatus, string> = {
-  OUVERTE: 'Ouverte',
+  NOUVELLE: 'Nouvelle',
   EQUIPE_VALIDEE: 'Équipe validée',
+  EN_COURS: 'En cours',
+  REUSSIE: 'Réussie',
+  ECHOUEE: 'Échouée',
+  REJETEE: 'Rejetée',
 };
 
 /** Période inclusive, dates au format YYYY-MM-DD. */
@@ -27,12 +26,13 @@ export interface Quest extends Period {
   title: string;
   bounty: number;
   recommendedExperience: number;
+  /** Vide pour l'instant : le contrat d'API ne prévoit pas de profils requis (question Q4). */
   requiredProfiles: Profile[];
   status: QuestStatus;
 }
 
 export interface Adventurer extends TeamMember {
-  profile: Profile;
+  profiles: Profile[];
 }
 
 /** Période pendant laquelle un aventurier est déjà engagé (autre équipe, repos…). */

@@ -1,22 +1,25 @@
 export type StatutRequete =
-  | 'PLANIFIEE'
-  | 'PRETE'
+  | 'NOUVELLE'
+  | 'EQUIPE_VALIDEE'
   | 'EN_COURS'
   | 'REUSSIE'
   | 'ECHOUEE'
+  | 'REJETEE'
 
 export interface Requete {
   id: number
   nom: string
   description: string
   commanditaire: string
-  dureeEstimeeJours: number
+  dureeJours: number
   datePeremption: string // AAAA-MM-JJ
   primeBronze: number
-  niveau: number // 1 à 5
+  expRecommandee: number
+  xpGagnee: number
   statut: StatutRequete
-  avancement: number // 0 à 100
+  // viennent de /api/requetes/{id}/equipe
   equipeIds: number[]
+  equipementIds: number[]
 }
 
 export interface Consommable {

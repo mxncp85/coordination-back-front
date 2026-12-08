@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { createMockTeamApi } from '../services/teamApi';
+import { createMockTeamApi } from '../services/teamApi.mock';
 import { TeamCompositionPage } from './TeamCompositionPage';
 
 afterEach(cleanup);
@@ -56,7 +56,7 @@ describe('TeamCompositionPage — ticket #46', () => {
     await renderPage();
     add('Aria');
     add('Cael');
-    expect(screen.getByText(/il manque : Soigneur/)).toBeTruthy();
+    expect(screen.getByText(/il manque : Prêtre/)).toBeTruthy();
     expect(validateButton().hasAttribute('disabled')).toBe(true);
   });
 
@@ -78,14 +78,14 @@ describe('TeamCompositionPage — ticket #46', () => {
     expect(screen.queryByRole('button', { name: "Valider l'équipe" })).toBeNull();
   });
 
-  it('la 2ᵉ quête exclut Fenn (engagé) et exige guerrier + éclaireur', async () => {
+  it('la 2ᵉ quête exclut Fenn (engagé) et exige paladin + archer', async () => {
     await renderPage();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: '2' } });
     await screen.findByText('Elya');
 
     expect(listedNames(availableSection())).toEqual(['Aria', 'Bor', 'Cael', 'Dorn', 'Elya']);
     add('Dorn');
-    expect(screen.getByText(/il manque : Éclaireur/)).toBeTruthy();
+    expect(screen.getByText(/il manque : Archer/)).toBeTruthy();
     add('Elya');
     expect(validateButton().hasAttribute('disabled')).toBe(false);
   });

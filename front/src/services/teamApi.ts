@@ -1,15 +1,9 @@
-import type { Adventurer, Engagement, Quest } from '../types/quest';
-import { PROFILE_LABELS } from '../types/quest';
-import {
-  filterAvailableAdventurers,
-  getMissingProfiles,
-  isAvailableFor,
-} from '../utils/teamComposition';
+import { apiRequest } from './api';
+import { getAventuriers } from './aventuriers';
+import type { Page } from './comptes';
+import type { Aventurier } from '../types/models';
+import type { Adventurer, Quest, QuestStatus } from '../types/quest';
 
-/**
- * Contrat attendu de l'API équipe / quête.
- * Implémenté pour l'instant par un service simulé en mémoire (pas encore de back).
- */
 export interface TeamApi {
   getQuests(): Promise<Quest[]>;
   getAvailableAdventurers(questId: number): Promise<Adventurer[]>;
@@ -17,116 +11,98 @@ export interface TeamApi {
   validateTeam(questId: number, adventurerIds: number[]): Promise<Quest>;
 }
 
-export interface MockState {
-  quests: Quest[];
-  adventurers: Adventurer[];
-  engagements: Engagement[];
-  teams: Map<number, number[]>;
+// Réponses du back (voir openapi.yaml)
+interface RequeteDto {
+  id: number;
+  nom: string;
+  dureeJours: number;
+  primeBronze: number;
+  expRecommandee?: number;
+  statut: QuestStatus;
+  dateDepart?: string | null;
 }
 
-export function createInitialMockState(): MockState {
+interface EquipeDto {
+  membres: { aventurierId: number; nom: string; experience: number; tauxJournalierBronze: number }[];
+  equipementIds: number[];
+}
+
+interface DisponibilitesDto {
+  aventuriers: { id: number; disponible: boolean; statut: Aventurier['statut'] }[];
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const BRONZE_PAR_PO = 100;
+
+const toIsoDate = (time: number) => new Date(time).toISOString().slice(0, 10);
+
+function toQuest(r: RequeteDto): Quest {
+  // Sans date de départ, le back compte la mission à partir d'aujourd'hui
+  const startDate = r.dateDepart ?? toIsoDate(Date.now());
   return {
-    quests: [
-      {
-        id: 1,
-        title: "Escorte de la caravane d'Opale",
-        startDate: '2026-12-01',
-        endDate: '2026-12-05',
-        bounty: 1500,
-        recommendedExperience: 100,
-        requiredProfiles: ['GUERRIER', 'MAGE', 'SOIGNEUR'],
-        status: 'OUVERTE',
-      },
-      {
-        id: 2,
-        title: 'Nettoyage de la crypte de Valombre',
-        startDate: '2026-12-12',
-        endDate: '2026-12-14',
-        bounty: 800,
-        recommendedExperience: 120,
-        requiredProfiles: ['GUERRIER', 'ECLAIREUR'],
-        status: 'OUVERTE',
-      },
-    ],
-    adventurers: [
-      { id: 1, name: 'Aria', profile: 'GUERRIER', dailyRate: 40.1, experience: 150 },
-      { id: 2, name: 'Bor', profile: 'SOIGNEUR', dailyRate: 35, experience: 80 },
-      { id: 3, name: 'Cael', profile: 'MAGE', dailyRate: 25.12, experience: 100 },
-      { id: 4, name: 'Dorn', profile: 'GUERRIER', dailyRate: 30, experience: 120 },
-      { id: 5, name: 'Elya', profile: 'ECLAIREUR', dailyRate: 28, experience: 90 },
-      { id: 6, name: 'Fenn', profile: 'MAGE', dailyRate: 45, experience: 160 },
-    ],
-    engagements: [
-      { adventurerId: 4, startDate: '2026-12-03', endDate: '2026-12-08', label: 'Mission du col gelé' },
-      { adventurerId: 5, startDate: '2026-11-28', endDate: '2026-12-01', label: 'Repos' },
-      { adventurerId: 6, startDate: '2026-12-10', endDate: '2026-12-15', label: 'Mission des marais' },
-    ],
-    teams: new Map(),
+    id: r.id,
+    title: r.nom,
+    startDate,
+    endDate: toIsoDate(Date.parse(startDate) + (r.dureeJours - 1) * DAY_MS),
+    bounty: r.primeBronze / BRONZE_PAR_PO,
+    recommendedExperience: r.expRecommandee ?? 0,
+    requiredProfiles: [],
+    status: r.statut,
   };
 }
 
-const clone = <T,>(value: T): T => structuredClone(value);
-
-export function createMockTeamApi(state: MockState = createInitialMockState()): TeamApi {
-  const findQuest = (questId: number): Quest => {
-    const quest = state.quests.find((q) => q.id === questId);
-    if (!quest) throw new Error(`Quête ${questId} introuvable.`);
-    return quest;
-  };
-
+function toAdventurer(a: Aventurier): Adventurer {
   return {
-    async getQuests() {
-      return clone(state.quests);
-    },
-
-    async getAvailableAdventurers(questId) {
-      const quest = findQuest(questId);
-      return clone(filterAvailableAdventurers(state.adventurers, quest, state.engagements, quest.id));
-    },
-
-    async getQuestTeam(questId) {
-      const ids = state.teams.get(questId) ?? [];
-      return clone(state.adventurers.filter((a) => ids.includes(a.id)));
-    },
-
-    async validateTeam(questId, adventurerIds) {
-      const quest = findQuest(questId);
-      if (quest.status === 'EQUIPE_VALIDEE') {
-        throw new Error("L'équipe de cette quête est déjà validée.");
-      }
-
-      const uniqueIds = new Set(adventurerIds);
-      const members = state.adventurers.filter((a) => uniqueIds.has(a.id));
-      if (members.length !== uniqueIds.size) {
-        throw new Error('Un ou plusieurs aventuriers sont inconnus.');
-      }
-
-      const unavailable = members.filter((m) => !isAvailableFor(m.id, quest, state.engagements, quest.id));
-      if (unavailable.length > 0) {
-        throw new Error(`Indisponible(s) sur la période : ${unavailable.map((m) => m.name).join(', ')}.`);
-      }
-
-      const missing = getMissingProfiles(quest.requiredProfiles, members);
-      if (members.length === 0 || missing.length > 0) {
-        const detail = missing.map((p) => PROFILE_LABELS[p]).join(', ');
-        throw new Error(`Équipe incomplète${detail ? ` : il manque ${detail}` : ''}.`);
-      }
-
-      state.teams.set(quest.id, members.map((m) => m.id));
-      for (const m of members) {
-        state.engagements.push({
-          adventurerId: m.id,
-          questId: quest.id,
-          startDate: quest.startDate,
-          endDate: quest.endDate,
-          label: quest.title,
-        });
-      }
-      quest.status = 'EQUIPE_VALIDEE';
-      return clone(quest);
-    },
+    id: a.id,
+    name: a.nom,
+    profiles: a.specialites,
+    dailyRate: a.tauxJournalierBronze / BRONZE_PAR_PO,
+    experience: a.experience,
   };
 }
 
-/** Instance utilisée par l'application ; à remplacer par l'implémentation HTTP quand le back sera prêt. */
-export const teamApi: TeamApi = createMockTeamApi();
+const getQuest = async (id: number) => toQuest(await apiRequest<RequeteDto>(`/api/requetes/${id}`));
+const getEquipe = (id: number) => apiRequest<EquipeDto>(`/api/requetes/${id}/equipe`);
+
+export const teamApi: TeamApi = {
+  async getQuests() {
+    const page = await apiRequest<Page<RequeteDto>>('/api/requetes?size=100');
+    return page.content.map(toQuest);
+  },
+
+  async getAvailableAdventurers(questId) {
+    const { startDate, endDate } = await getQuest(questId);
+    const [aventuriers, disponibilites] = await Promise.all([
+      getAventuriers(),
+      apiRequest<DisponibilitesDto>(`/api/aventuriers/disponibilite?from=${startDate}&to=${endDate}`),
+    ]);
+    // On regarde aussi le statut : le back laisse "disponible" un aventurier
+    // dont l'équipe est validée mais pas encore partie
+    const libres = new Set(
+      disponibilites.aventuriers.filter((d) => d.disponible && d.statut === 'DISPONIBLE').map((d) => d.id),
+    );
+    return aventuriers.filter((a) => libres.has(a.id)).map(toAdventurer);
+  },
+
+  async getQuestTeam(questId) {
+    const [equipe, aventuriers] = await Promise.all([getEquipe(questId), getAventuriers()]);
+    return equipe.membres.map((m) => ({
+      id: m.aventurierId,
+      name: m.nom,
+      profiles: aventuriers.find((a) => a.id === m.aventurierId)?.specialites ?? [],
+      dailyRate: m.tauxJournalierBronze / BRONZE_PAR_PO,
+      experience: m.experience,
+    }));
+  },
+
+  async validateTeam(questId, adventurerIds) {
+    // Le PUT remplace toute la composition : on renvoie les équipements déjà choisis
+    const { equipementIds } = await getEquipe(questId);
+    await apiRequest(`/api/requetes/${questId}/equipe`, {
+      method: 'PUT',
+      body: JSON.stringify({ aventurierIds: adventurerIds, equipementIds }),
+    });
+    await apiRequest(`/api/requetes/${questId}/equipe/validation`, { method: 'POST' });
+    return getQuest(questId);
+  },
+};
