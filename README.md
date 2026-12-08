@@ -66,13 +66,22 @@ Sous Windows : `.\mvnw.cmd spring-boot:run`
 
 Endpoint de santé : [http://localhost:8080/api/health](http://localhost:8080/api/health)
 
+### Emploi du temps & repos (US-21)
+
+| Méthode | Endpoint | Description |
+|---------|----------|-------------|
+| `GET` | `/api/aventuriers/{id}` | Fiche avec `statut` (`DISPONIBLE` / `EN_MISSION` / `EN_REPOS`) et `disponibleLe` |
+| `GET` | `/api/aventuriers/{id}/emploi-du-temps?from=&to=` | Missions, repos et calendrier |
+| `GET` | `/api/aventuriers/disponibilite?from=&to=` | Qui est libre sur la période (aucun chevauchement mission/repos) |
+| `GET` | `/api/aventuriers?disponible=true` | Filtre liste sur le statut courant |
+
 Compile uniquement : `./mvnw -DskipTests compile`
 
 ### Code généré depuis le contrat d'API
 
 Les interfaces des contrôleurs et les DTO sont **générés** à partir de [`openapi.yaml`](openapi.yaml) à chaque build (`openapi-generator-maven-plugin`), dans `back/target/generated-sources/openapi`. Ce code n'est jamais commité ni modifié à la main.
 
-- Interfaces : `fr.capuches.dopale.api` (`RequetesApi`, `AventuriersApi`, `InventaireApi`, `ComptesApi`…), une par tag du contrat
+- Interfaces : `fr.capuches.dopale.api` (`RequetesApi`, `AventuriersApi`, `EquipementsApi`, `ConsommablesApi`, `ComptesApi`…), une par tag du contrat
 - DTO : `fr.capuches.dopale.api.model` (`Requete`, `RequeteInput`, `Erreur`…)
 
 Un contrôleur implémente simplement l'interface générée :

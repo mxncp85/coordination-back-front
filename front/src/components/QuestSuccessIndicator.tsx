@@ -16,18 +16,18 @@ export function QuestSuccessIndicator({ members, recommendedExperience }: QuestS
   const invalidRecommended = members.length > 0 && chance === null;
 
   return (
-    <section className="profitability" aria-live="polite">
-      <h3 className="profitability__title">Chance de réussite de la quête</h3>
+    <section className="card profitability" aria-live="polite">
+      <h3 className="card-title profitability__title">Chance de réussite de la quête</h3>
 
       <p className="quest-success__value" data-testid="quest-success">
         {formatChance(chance)}
       </p>
 
       {members.length === 0 && (
-        <p className="profitability__note">Ajoutez des membres pour estimer la chance de réussite.</p>
+        <p className="small muted profitability__note">Ajoutez des membres pour estimer la chance de réussite.</p>
       )}
       {invalidRecommended && (
-        <p className="profitability__note">
+        <p className="small muted profitability__note">
           Renseignez une expérience recommandée supérieure à 0.
         </p>
       )}

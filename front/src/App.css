@@ -1,27 +1,25 @@
-.app {
-  min-height: 100vh;
-  display: grid;
-  place-content: center;
-  gap: 0.75rem;
-  text-align: center;
-  padding: 2rem;
-  font-family: Georgia, 'Times New Roman', serif;
-  background:
-    radial-gradient(circle at 20% 20%, #2a4a3a 0%, transparent 45%),
-    radial-gradient(circle at 80% 80%, #3a2a1a 0%, transparent 40%),
-    #1a1f1c;
-  color: #e8e0d0;
-}
+.app-layout { display: flex; flex-wrap: wrap; min-height: 100vh; }
 
-.app h1 {
-  margin: 0;
-  font-size: clamp(2rem, 5vw, 3.5rem);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
+.sidebar { flex: 0 0 240px; position: sticky; top: 0; align-self: flex-start; height: 100vh; display: flex; flex-direction: column; gap: 6px; padding: 24px 14px; background: var(--side); color: var(--sidetx); }
+.sidebar-brand { padding: 4px 10px 2px; font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: 20px; line-height: 1.25; color: var(--sideact); }
+.sidebar-sub { padding: 0 10px 18px; font-size: 11px; letter-spacing: .12em; color: var(--sidemu); }
+.sidebar-spacer { flex: 1; min-height: 24px; }
 
-.app p {
-  margin: 0;
-  opacity: 0.85;
-  font-size: 1.1rem;
+.nav-btn, .sidebar-link { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 8px; border: 0; min-height: 44px; text-align: left; font-size: 15px; font-weight: 500; color: var(--sidemu); background: transparent; transition: background .2s, color .2s, transform .2s; }
+.nav-btn:hover, .sidebar-link:hover { background: var(--sideh); transform: translateX(3px); }
+.sidebar-link.active { color: var(--sideact); background: var(--sideactbg); font-weight: 700; }
+.nav-btn { font-size: 14px; }
+
+.sidebar-treasure { padding: 8px 10px; font-size: 12px; color: var(--sidemu); }
+.sidebar-treasure b { display: block; font-size: 15px; color: var(--sideact); }
+
+.main-area { flex: 1 1 560px; min-width: 0; padding: 28px 32px; display: flex; flex-direction: column; gap: 18px; }
+
+@media (max-width: 760px) {
+  .sidebar { position: static; flex-basis: 100%; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 12px; }
+  .sidebar-brand, .sidebar-sub { padding: 0 6px; }
+  .sidebar-sub, .sidebar-spacer { display: none; }
+  .sidebar-link { padding: 8px 10px; font-size: 13px; }
+  .main-area { padding: 20px 16px; }
+  .form-grid { grid-template-columns: 1fr; }
 }

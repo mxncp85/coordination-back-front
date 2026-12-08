@@ -7,7 +7,7 @@ export interface ExperiencedMember {
 }
 
 /**
- * Chance individuelle Ti = min(Exp_r, Exp_rec) / Exp_rec (formule corrigée, cf. Q1 du ticket #47).
+ * Chance individuelle Ti = min(Exp_r, Exp_rec) / Exp_rec (formule officielle, correctif du client sur le ticket #47).
  * Plafonnée à 1 : un membre plus expérimenté que requis n'augmente pas la chance au-delà de 100 %.
  * Retourne null si l'expérience recommandée est nulle ou invalide.
  */

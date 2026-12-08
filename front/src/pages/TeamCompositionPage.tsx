@@ -73,8 +73,8 @@ export function TeamCompositionPage({ api = defaultTeamApi }: TeamCompositionPag
 
   const quest = quests.find((q) => q.id === questId) ?? null;
 
-  if (loading) return <p>Chargement des quêtes…</p>;
-  if (!quest) return <p className="team-feedback team-feedback--error">{error ?? 'Aucune quête.'}</p>;
+  if (loading) return <p className="loading">Chargement des quêtes…</p>;
+  if (!quest) return <p className="alert-ko">{error ?? 'Aucune quête.'}</p>;
 
   const validated = quest.status === 'EQUIPE_VALIDEE';
   const memberIds = new Set(members.map((m) => m.id));
@@ -116,11 +116,24 @@ export function TeamCompositionPage({ api = defaultTeamApi }: TeamCompositionPag
   };
 
   return (
-    <div className="team-page">
-      <section className="team-card">
-        <label className="team-form__field">
+    <div className="view team-page">
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">Composer une équipe</h1>
+          <p className="page-sub">
+            Choisis une quête puis ajoute des aventuriers disponibles sur toute sa période.
+          </p>
+        </div>
+      </div>
+
+      <section className="card">
+        <label className="label">
           Quête
-          <select value={quest.id} onChange={(e) => handleQuestChange(Number(e.target.value))}>
+          <select
+            className="input"
+            value={quest.id}
+            onChange={(e) => handleQuestChange(Number(e.target.value))}
+          >
             {quests.map((q) => (
               <option key={q.id} value={q.id}>
                 {q.title} — {QUEST_STATUS_LABELS[q.status]}
@@ -130,7 +143,10 @@ export function TeamCompositionPage({ api = defaultTeamApi }: TeamCompositionPag
         </label>
 
         <div className="quest-summary">
-          <span className={`status-badge status-badge--${validated ? 'validated' : 'open'}`}>
+          <span
+            className="tag status-badge"
+            style={{ color: validated ? 'var(--ok)' : 'var(--in)' }}
+          >
             {QUEST_STATUS_LABELS[quest.status]}
           </span>
           <span>
@@ -140,7 +156,7 @@ export function TeamCompositionPage({ api = defaultTeamApi }: TeamCompositionPag
           <span>Exp. recommandée : {quest.recommendedExperience}</span>
         </div>
 
-        <p className="quest-summary__profiles">
+        <p className="quest-summary__profiles muted">
           Profils requis :{' '}
           {quest.requiredProfiles.map((p, i) => (
             <span key={`${p}-${i}`} className="profile-chip">
@@ -152,16 +168,16 @@ export function TeamCompositionPage({ api = defaultTeamApi }: TeamCompositionPag
 
       <div className="team-columns">
         {!validated && (
-          <section className="team-card">
-            <h2 className="team-card__title">Aventuriers disponibles</h2>
+          <section className="card">
+            <h2 className="card-title team-card__title">Aventuriers disponibles</h2>
             {candidates.length === 0 ? (
-              <p className="team-card__empty">Aucun autre aventurier disponible sur toute la période.</p>
+              <p className="small muted team-card__empty">Aucun autre aventurier disponible sur toute la période.</p>
             ) : (
               <ul className="team-list">
                 {candidates.map((a) => (
                   <li key={a.id} className="team-list__item">
                     <AdventurerLine adventurer={a} />
-                    <button type="button" className="team-list__remove" onClick={() => handleAdd(a)}>
+                    <button type="button" className="btn btn-sm" onClick={() => handleAdd(a)}>
                       Ajouter
                     </button>
                   </li>
@@ -171,10 +187,10 @@ export function TeamCompositionPage({ api = defaultTeamApi }: TeamCompositionPag
           </section>
         )}
 
-        <section className="team-card">
-          <h2 className="team-card__title">Équipe ({members.length})</h2>
+        <section className="card">
+          <h2 className="card-title team-card__title">Équipe ({members.length})</h2>
           {members.length === 0 ? (
-            <p className="team-card__empty">Aucun membre dans l'équipe.</p>
+            <p className="small muted team-card__empty">Aucun membre dans l'équipe.</p>
           ) : (
             <ul className="team-list">
               {members.map((m) => (
@@ -183,7 +199,7 @@ export function TeamCompositionPage({ api = defaultTeamApi }: TeamCompositionPag
                   {!validated && (
                     <button
                       type="button"
-                      className="team-list__remove"
+                      className="btn btn-outline btn-sm"
                       onClick={() => handleRemove(m.id)}
                       aria-label={`Retirer ${m.name}`}
                     >
@@ -204,12 +220,12 @@ export function TeamCompositionPage({ api = defaultTeamApi }: TeamCompositionPag
                 </p>
               ) : (
                 members.length > 0 && (
-                  <p className="team-feedback team-feedback--ok">Tous les profils requis sont couverts.</p>
+                  <p className="alert-ok team-feedback">Tous les profils requis sont couverts.</p>
                 )
               )}
               <button
                 type="button"
-                className="team-form__btn team-form__btn--primary"
+                className="btn team-validate"
                 disabled={!complete || submitting}
                 onClick={handleValidate}
               >
@@ -219,12 +235,12 @@ export function TeamCompositionPage({ api = defaultTeamApi }: TeamCompositionPag
           )}
 
           {error && (
-            <p className="team-feedback team-feedback--error" role="alert">
+            <p className="alert-ko team-feedback" role="alert">
               {error}
             </p>
           )}
           {success && (
-            <p className="team-feedback team-feedback--ok" role="status">
+            <p className="alert-ok team-feedback" role="status">
               {success}
             </p>
           )}

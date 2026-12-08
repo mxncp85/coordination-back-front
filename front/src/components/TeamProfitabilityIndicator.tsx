@@ -25,10 +25,10 @@ export function TeamProfitabilityIndicator({
 
   return (
     <section
-      className={`profitability${unprofitable ? ' profitability--alert' : ''}`}
+      className={`card profitability${unprofitable ? ' profitability--alert' : ''}`}
       aria-live="polite"
     >
-      <h3 className="profitability__title">Rentabilité de la mission</h3>
+      <h3 className="card-title profitability__title">Rentabilité de la mission</h3>
 
       <dl className="profitability__figures">
         <div>
@@ -48,13 +48,13 @@ export function TeamProfitabilityIndicator({
       </dl>
 
       {ratio === null && (
-        <p className="profitability__note">
+        <p className="small muted profitability__note">
           Renseignez une prime supérieure à 0 pour calculer le ratio.
         </p>
       )}
 
       {unprofitable && (
-        <p className="profitability__warning" role="alert">
+        <p className="alert-ko profitability__warning" role="alert">
           ⚠ Mission non rentable : le coût dépasse la prime.
         </p>
       )}
